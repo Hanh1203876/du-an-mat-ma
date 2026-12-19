@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CipherBreaker Web</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="wheel-backdrop" aria-hidden="true"></div>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <svg id="cipher-disk" width="96" height="96" viewBox="0 0 220 220"
+                 aria-label="Đĩa mã hóa" role="img">
+                <circle class="disk-rim" cx="110" cy="110" r="104"></circle>
+                <circle class="disk-plate" cx="110" cy="110" r="97"></circle>
+                <g id="disk-outer-ring"></g>
+                <g id="disk-inner-ring"></g>
+                <circle class="disk-pin" cx="110" cy="110" r="5"></circle>
+            </svg>
+
+            <div class="header-text">
+                <h1>CIPHER<span>BREAKER</span></h1>
+                <p class="tagline">Mã hóa, giải mã và thám mã các hệ mật mã cổ điển</p>
+            </div>
+
+            <div class="header-meta">
+                <span class="meta-label">HỆ THỐNG</span>
+                <span class="meta-value">WEB</span>
+            </div>
+        </div>
+    </header>
+
+    <nav class="tabs" aria-label="Chức năng">
+        <button class="tab-btn is-active" type="button" data-tab="tab-crypt"
+                aria-selected="true" aria-controls="tab-crypt">Mã hóa / Giải mã</button>
+        <button class="tab-btn" type="button" data-tab="tab-break"
+                aria-selected="false" aria-controls="tab-break">Thám mã</button>
+        <button class="tab-btn" type="button" data-tab="tab-analyze"
+                aria-selected="false" aria-controls="tab-analyze">Phân tích văn bản</button>
+    </nav>
+
+    <main class="stage">
+        <section id="tab-crypt" class="panel is-active" aria-label="Mã hóa và giải mã">
+            <div class="grid-2col">
+                <form id="form-crypt" class="card" onsubmit="return false;">
+                    <div class="field">
+                        <label for="crypt-cipher">Thuật toán</label>
+                        <select id="crypt-cipher">
+                            {% for cipher in ciphers %}
+                            <option value="{{ cipher }}">{{ cipher|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="key-field field" data-cipher="caesar">
+                        <label for="caesar-key">Khóa dịch: <span id="caesar-key-out" class="key-live">3</span></label>
+                        <input id="caesar-key" type="range" min="0" max="25" value="3">
+                    </div>
+
+                    <div class="key-field field" data-cipher="affine">
+                        <label>Khóa Affine</label>
+                        <div class="key-row">
+                            <input id="affine-a" type="number" value="5" placeholder="Khóa a">
+                            <input id="affine-b" type="number" value="8" placeholder="Khóa b">
+                        </div>
+                    </div>
+
+                    {% for cipher in ciphers %}
+                    {% if cipher in ['vigenere', 'playfair', 'monoalphabetic'] %}
+                    <div class="key-field field" data-cipher="{{ cipher }}">
+                        <label for="text-key-{{ cipher }}">Khóa {{ cipher|capitalize }}</label>
+                        <input id="text-key-{{ cipher }}" type="text"
+                               placeholder="Nhập khóa..." autocomplete="off">
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+
+                    <div class="field">
+                        <label for="crypt-text">Văn bản</label>
+                        <textarea id="crypt-text"
+                                  placeholder="Nhập văn bản cần mã hóa hoặc giải mã...">THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG</textarea>
+                    </div>
+
+                    <div class="button-row">
+                        <button id="btn-encrypt" class="btn" type="button">Mã hóa</button>
+                        <button id="btn-decrypt" class="btn" type="button">Giải mã</button>
+                    </div>
+                    <div id="crypt-status" class="status" aria-live="polite"></div>
+                </form>
+
+                <div class="card">
+                    <h2>Kết quả</h2>
+                    <pre id="crypt-output" class="output" aria-live="polite">Kết quả sẽ hiển thị tại đây...</pre>
+
+                    <div id="crypt-freq-compare" class="freq-compare" hidden>
+                        <div>
+                            <span class="stat-label">TẦN SUẤT ĐẦU VÀO</span>
+                            <div id="crypt-freq-in" class="freq-chart"></div>
+                        </div>
+                        <div>
+                            <span class="stat-label">TẦN SUẤT KẾT QUẢ</span>
+                            <div id="crypt-freq-out" class="freq-chart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-break" class="panel" aria-label="Thám mã" hidden>
+            <div class="grid-2col">
+                <form class="card" onsubmit="return false;">
+                    <div class="field">
+                        <label for="break-cipher">Thuật toán cần thám mã</label>
+                        <select id="break-cipher">
+                            {% for cipher in ciphers %}
+                            <option value="{{ cipher }}">{{ cipher|capitalize }}</option>
+                            {% endfor %}
+                            <option value="all">Tất cả</option>
+                        </select>
+                    </div>
+
+                    <div class="break-opt field" data-opt="top_n">
+                        <label for="break-topn">Số ứng viên</label>
+                        <input id="break-topn" type="number" min="1" max="50" value="5">
+                    </div>
+
+                    <div class="break-opt field" data-opt="max_key_len" hidden>
+                        <label for="break-maxlen">Độ dài khóa tối đa</label>
+                        <input id="break-maxlen" type="number" min="1" max="100" value="20">
+                    </div>
+
+                    <div class="break-opt field" data-opt="method" hidden>
+                        <label for="break-method">Phương pháp</label>
+                        <select id="break-method">
+                            <option value="frequency">Tần suất</option>
+                            <option value="simulated_annealing">Mô phỏng luyện kim</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="break-text">Ciphertext</label>
+                        <textarea id="break-text"
+                                  placeholder="Nhập ciphertext cần thám mã...">WKH TXLFN EURZQ IRA MXPSV RYHU WKH ODCB GRJ</textarea>
+                    </div>
+
+                    <button id="btn-break" class="btn" type="button">Bắt đầu thám mã</button>
+                    <div id="break-status" class="status" aria-live="polite"></div>
+                </form>
+
+                <div class="card">
+                    <h2>Tần suất ciphertext</h2>
+                    <div id="break-freq" class="freq-chart"></div>
+                    <h2>Ứng viên</h2>
+                    <div id="break-output" class="output" aria-live="polite">
+                        <p class="hint">Kết quả thám mã sẽ hiển thị tại đây.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-analyze" class="panel" aria-label="Phân tích văn bản" hidden>
+            <div class="grid-2col">
+                <form class="card" onsubmit="return false;">
+                    <div class="field">
+                        <label for="analyze-text">Văn bản cần phân tích</label>
+                        <textarea id="analyze-text"
+                                  placeholder="Nhập văn bản cần phân tích...">THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG</textarea>
+                    </div>
+                    <button id="btn-analyze" class="btn" type="button">Phân tích</button>
+                    <div id="analyze-status" class="status" aria-live="polite"></div>
+                </form>
+
+                <div class="card">
+                    <h2>Thống kê</h2>
+                    <div id="analyze-summary" class="stats-grid">
+                        <p class="hint">Kết quả phân tích sẽ hiển thị tại đây.</p>
+                    </div>
+                    <h2>Tần suất chữ cái</h2>
+                    <div id="freq-chart" class="freq-chart"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

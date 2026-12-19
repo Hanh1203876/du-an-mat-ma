@@ -1,0 +1,5 @@
+Hello world! This is a secret message.
+We are learning about cryptography today.
+The Caesar cipher is one of the oldest encryption methods.
+Vigenere cipher is more secure than Caesar.
+Playfair cipher encrypts pairs of letters at a time.
